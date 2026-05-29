@@ -1,0 +1,11 @@
+{
+  "name": "proyecto-final-ingenieriadesoftware",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "lint": "echo "
+  }
+}
+

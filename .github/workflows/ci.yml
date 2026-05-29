@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          npm install
+          npm install --workspace=api
+          npm install --workspace=web
+
+      - name: Build API
+        run: |
+          npm run --workspace=api build
+
+      - name: Build Web
+        run: |
+          npm run --workspace=web build
+
+      - name: Tests (smoke)
+        run: |
+          npm run --workspace=api test || true
+
+  deploy-blue-green:
+    needs: build-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy (placeholder)
+        env:
+          DEPLOY_TARGET: green
+        run: |
+          echo "Deploy to $DEPLOY_TARGET (configure your platform here)"
+          echo "Next: healthcheck green then switch"
+

@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # API Blue
+  api-blue:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/app?schema=public
+      JWT_SECRET: change-me
+      PORT: 4000
+    expose:
+      - "4000"
+    depends_on:
+      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # API Green (misma app/DB, en un slot distinto)
+  api-green:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/app?schema=public
+      JWT_SECRET: change-me
+      PORT: 4000
+    expose:
+      - "4000"
+    depends_on:
+      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Nginx routing + servir frontend
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/blue-green.conf:/etc/nginx/conf.d/default.conf:ro
+      # Se sobreescribe con los assets del build web (usando bind-time a carpeta build)
+      - ./apps/web/dist:/usr/share/nginx/html:ro
+    depends_on:
+      api-blue:
+        condition: service_healthy
+      api-green:
+        condition: service_healthy
+
+  # Web (sirve para desarrollo; en prod, nginx consume apps/web/dist)
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    environment:
+      # Apunta a nginx (en este repo: http://localhost:8080)
+      VITE_API_BASE_URL: http://localhost:8080
+    ports:
+      - "5173:5173"
+    depends_on:
+      - nginx
+
+volumes:
+  pgdata:
+
+
+
